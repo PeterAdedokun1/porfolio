@@ -1,11 +1,19 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import { Bricolage_Grotesque, IBM_Plex_Sans } from "next/font/google";
 import "./globals.css";
 import { Analytics } from "@vercel/analytics/react";
 
-const inter = Inter({
+const display = Bricolage_Grotesque({
   subsets: ["latin"],
-  variable: "--font-inter",
+  axes: ["opsz", "wdth"],
+  variable: "--font-display",
+  display: "swap",
+});
+
+const body = IBM_Plex_Sans({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  variable: "--font-body",
   display: "swap",
 });
 
@@ -14,7 +22,7 @@ const siteUrl =
 
 const siteTitle = "Peter Adedokun | Product & Frontend Engineer";
 const siteDescription =
-  "Product-focused frontend engineer building premium React, Next.js, and TypeScript products for startups, agencies, and global clients.";
+  "Product and frontend engineer in Lagos building React, Next.js and TypeScript products for startups and teams worldwide, plus web3 apps built on smart contracts.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
@@ -80,13 +88,19 @@ export const metadata: Metadata = {
   },
 };
 
-// No-flash theme bootstrap — runs before paint to apply persisted theme.
-// Default is light; only adds the `dark` class when the user has opted in.
+// Runs before paint so the page never flashes the wrong theme. A saved choice
+// wins; otherwise follow the visitor's system setting.
 const themeInitScript = `
 (function(){
   try {
     var t = localStorage.getItem('theme');
-    if (t === 'dark') document.documentElement.classList.add('dark');
+    var dark = t ? t === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+    if (dark) document.documentElement.classList.add('dark');
+  } catch(e) {}
+  try {
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      document.documentElement.classList.add('motion');
+    }
   } catch(e) {}
 })();
 `;
@@ -123,6 +137,8 @@ export default function RootLayout({
       "Frontend Engineering",
       "UI Development",
       "Web Performance",
+      "Solidity",
+      "Smart Contracts",
     ],
   };
 
@@ -136,7 +152,7 @@ export default function RootLayout({
   };
 
   return (
-    <html lang="en" className="scroll-smooth">
+    <html lang="en" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
         <script
@@ -148,7 +164,7 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd) }}
         />
       </head>
-      <body className={`${inter.variable} antialiased`}>
+      <body className={`${display.variable} ${body.variable}`}>
         {children}
         <Analytics />
       </body>

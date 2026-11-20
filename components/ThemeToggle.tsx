@@ -1,49 +1,64 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { FiSun, FiMoon } from "react-icons/fi";
+import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { FiMoon, FiSun } from "react-icons/fi";
 
-type Theme = "light" | "dark";
+type ViewTransitionDocument = Document & {
+  startViewTransition?: (update: () => void) => { ready: Promise<void> };
+};
 
 export default function ThemeToggle({ className = "" }: { className?: string }) {
-  const [theme, setTheme] = useState<Theme>("light");
-  const [mounted, setMounted] = useState(false);
+  const [isDark, setIsDark] = useState<boolean | null>(null);
+  const button = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    const stored = (localStorage.getItem("theme") as Theme | null) ?? "light";
-    setTheme(stored);
-    setMounted(true);
+    setIsDark(document.documentElement.classList.contains("dark"));
   }, []);
 
+  const applyTheme = (dark: boolean) => {
+    document.documentElement.classList.toggle("dark", dark);
+    flushSync(() => setIsDark(dark));
+    try {
+      localStorage.setItem("theme", dark ? "dark" : "light");
+    } catch {
+      // Storage can be blocked; the toggle still works for this visit.
+    }
+  };
+
+  // The new theme floods out from the button like dye spreading through cloth.
   const toggle = () => {
-    const next: Theme = theme === "light" ? "dark" : "light";
-    setTheme(next);
-    if (next === "dark") document.documentElement.classList.add("dark");
-    else document.documentElement.classList.remove("dark");
-    localStorage.setItem("theme", next);
+    const next = !document.documentElement.classList.contains("dark");
+    const doc = document as ViewTransitionDocument;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    if (!doc.startViewTransition || reduced || !button.current) {
+      applyTheme(next);
+      return;
+    }
+
+    const box = button.current.getBoundingClientRect();
+    const x = box.left + box.width / 2;
+    const y = box.top + box.height / 2;
+    const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+
+    doc.startViewTransition(() => applyTheme(next)).ready.then(() => {
+      document.documentElement.animate(
+        { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
+        { duration: 750, easing: "cubic-bezier(0.7, 0, 0.2, 1)", pseudoElement: "::view-transition-new(root)" },
+      );
+    });
   };
 
   return (
     <button
+      ref={button}
+      type="button"
       onClick={toggle}
-      aria-label="Toggle theme"
-      className={`relative w-9 h-9 rounded-full border border-line hover:border-accent/50 hover:bg-accent/5 transition-colors duration-200 flex items-center justify-center text-fg3 hover:text-accent-fg ${className}`}
+      aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"}
+      className={`flex h-10 w-10 items-center justify-center rounded-full border border-line text-ink transition-colors hover:bg-ink/5 ${className}`}
     >
-      <AnimatePresence mode="wait" initial={false}>
-        {mounted && (
-          <motion.span
-            key={theme}
-            initial={{ opacity: 0, rotate: -90, scale: 0.6 }}
-            animate={{ opacity: 1, rotate: 0, scale: 1 }}
-            exit={{ opacity: 0, rotate: 90, scale: 0.6 }}
-            transition={{ duration: 0.25, ease: "easeOut" }}
-            className="inline-flex"
-          >
-            {theme === "dark" ? <FiSun size={15} /> : <FiMoon size={15} />}
-          </motion.span>
-        )}
-      </AnimatePresence>
+      {isDark === null ? null : isDark ? <FiSun size={16} /> : <FiMoon size={16} />}
     </button>
   );
 }

@@ -1,328 +1,225 @@
 "use client";
 
-import { useState } from "react";
-import { motion } from "framer-motion";
-import {
-  FiGithub,
-  FiLinkedin,
-  FiMail,
-  FiMapPin,
-  FiPhone,
-  FiSend,
-} from "react-icons/fi";
-import ScrollReveal from "./ScrollReveal";
+import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { MOTION_OK, gsap, useGSAP } from "@/lib/gsap";
+import { contact } from "@/lib/projects";
 
-const contactInfo = [
-  {
-    icon: FiMail,
-    label: "Email",
-    value: "peteradedokun167@gmail.com",
-    href: "mailto:peteradedokun167@gmail.com",
-  },
-  {
-    icon: FiPhone,
-    label: "Phone",
-    value: "+234 916 764 7648",
-    href: "tel:+2349167647648",
-  },
-  {
-    icon: FiLinkedin,
-    label: "LinkedIn",
-    value: "peter-adedokun",
-    href: "https://linkedin.com/in/peter-adedokun/",
-  },
-  {
-    icon: FiGithub,
-    label: "GitHub",
-    value: "PeterAdedokun1",
-    href: "https://github.com/PeterAdedokun1",
-  },
-  {
-    icon: FiMapPin,
-    label: "Location",
-    value: "Lagos, Nigeria",
-    href: null,
-  },
+// "handoff": the email service couldn't send, so the visitor's own email app
+// was opened with the message ready to go.
+type Status = "idle" | "sending" | "sent" | "handoff" | "error";
+
+// Codes the API returns when the problem is on our side, not the visitor's.
+const HANDOFF_CODES = new Set(["not_configured", "send_failed"]);
+
+const mailtoFor = (form: { name: string; email: string; subject: string; message: string }) => {
+  const body = `${form.message}\n\n${form.name}\n${form.email}`;
+  return `mailto:${contact.email}?subject=${encodeURIComponent(form.subject)}&body=${encodeURIComponent(body)}`;
+};
+
+const emptyForm = { name: "", email: "", subject: "", message: "", company: "" };
+
+const directLinks = [
+  { label: "Email", value: contact.email, href: `mailto:${contact.email}` },
+  { label: "Phone", value: contact.phone, href: contact.phoneHref },
+  { label: "LinkedIn", value: "peter-adedokun", href: contact.linkedin },
+  { label: "GitHub", value: "PeterAdedokun1", href: contact.github },
 ];
 
-const collaborationPoints = [
-  "Available for freelance work, product builds, and remote contract roles",
-  "Comfortable collaborating with founders, agencies, and distributed teams",
-  "Strong fit for teams that value clean UI, speed, and communication",
-];
+const fieldClass =
+  "w-full rounded-[12px] border border-line bg-paper px-4 py-3 text-ink placeholder:text-muted/70 focus:border-cobalt focus:outline-none focus:ring-2 focus:ring-cobalt/20";
 
 export default function Contact() {
-  const [formData, setFormData] = useState({
-    name: "",
-    email: "",
-    subject: "",
-    message: "",
-    company: "", // honeypot — must stay empty
-  });
-  const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
+  const [form, setForm] = useState(emptyForm);
+  const [status, setStatus] = useState<Status>("idle");
   const [errorMessage, setErrorMessage] = useState("");
+  const formRef = useRef<HTMLFormElement>(null);
+  const { contextSafe } = useGSAP({ scope: formRef });
 
-  const handleChange = (
-    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
-  ) => {
-    setFormData((prev) => ({ ...prev, [e.target.name]: e.target.value }));
+  // A burst of marigold dots from the button when the message goes through.
+  const celebrate = contextSafe(() => {
+    const form = formRef.current;
+    const button = form?.querySelector<HTMLElement>("[data-send]");
+    if (!form || !button || !window.matchMedia(MOTION_OK).matches) return;
+
+    const formBox = form.getBoundingClientRect();
+    const buttonBox = button.getBoundingClientRect();
+    const originX = buttonBox.left - formBox.left + buttonBox.width / 2;
+    const originY = buttonBox.top - formBox.top + buttonBox.height / 2;
+    const colors = ["#F2B300", "#2E3FA3", "#161D4F", "#F5BE28"];
+
+    for (let index = 0; index < 28; index += 1) {
+      const dot = document.createElement("span");
+      dot.setAttribute("aria-hidden", "true");
+      dot.className = "pointer-events-none absolute rounded-full";
+      const size = gsap.utils.random(6, 14);
+      Object.assign(dot.style, {
+        width: `${size}px`,
+        height: `${size}px`,
+        left: `${originX - size / 2}px`,
+        top: `${originY - size / 2}px`,
+        background: colors[index % colors.length],
+      });
+      form.appendChild(dot);
+
+      const angle = gsap.utils.random(-Math.PI, 0);
+      const reach = gsap.utils.random(80, 220);
+      gsap
+        .timeline({ onComplete: () => dot.remove() })
+        .to(dot, { x: Math.cos(angle) * reach, duration: 1.1, ease: "power2.out" }, 0)
+        .to(dot, { y: Math.sin(angle) * reach, duration: 0.5, ease: "power2.out" }, 0)
+        .to(dot, { y: `+=${gsap.utils.random(120, 220)}`, duration: 0.7, ease: "power2.in" }, 0.5)
+        .to(dot, { scale: 0, opacity: 0, duration: 0.3 }, 0.9);
+    }
+    gsap.fromTo(button, { scale: 0.9 }, { scale: 1, duration: 0.8, ease: "elastic.out(1, 0.4)" });
+  });
+
+  const update = (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    setForm((previous) => ({ ...previous, [event.target.name]: event.target.value }));
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const send = async (event: FormEvent) => {
+    event.preventDefault();
     setStatus("sending");
     setErrorMessage("");
 
+    // If the service can't send, open the visitor's email app with the
+    // message already written, so it still reaches me.
+    const handOff = () => {
+      window.location.href = mailtoFor(form);
+      setStatus("handoff");
+    };
+
+    let response: Response;
     try {
-      const res = await fetch("/api/contact", {
+      response = await fetch("/api/contact", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(formData),
+        body: JSON.stringify(form),
       });
-
-      if (!res.ok) {
-        const data = await res.json().catch(() => null);
-        throw new Error(data?.error || "Could not send message.");
-      }
-
-      setStatus("sent");
-      setFormData({ name: "", email: "", subject: "", message: "", company: "" });
-      setTimeout(() => setStatus("idle"), 5000);
-    } catch (err) {
-      setErrorMessage(
-        err instanceof Error ? err.message : "Something went wrong."
-      );
-      setStatus("error");
+    } catch {
+      handOff(); // offline or the server is unreachable
+      return;
     }
+
+    if (response.ok) {
+      setStatus("sent");
+      setForm(emptyForm);
+      celebrate();
+      return;
+    }
+
+    const data: { error?: string; code?: string } | null = await response.json().catch(() => null);
+    if (response.status >= 500 || (data?.code && HANDOFF_CODES.has(data.code))) {
+      handOff();
+      return;
+    }
+    // A 4xx is something the visitor can fix, like an invalid email address.
+    setErrorMessage(data?.error || "Check the form and try again.");
+    setStatus("error");
   };
 
   return (
-    <section id="contact" className="bg-surface px-6 py-28">
-      <div className="mx-auto max-w-7xl">
-        <ScrollReveal>
-          <div className="mb-16 flex items-center gap-4">
-            <span className="font-dm text-xs uppercase tracking-widest text-accent-fg">
-              04 / Contact
-            </span>
-            <div className="h-px max-w-xs flex-1 bg-line" />
-          </div>
-        </ScrollReveal>
+    <section id="contact" className="mx-auto max-w-page px-4 py-20 sm:px-6 lg:py-28">
+      <h2 className="display-title max-w-[16ch]">Tell me what you&apos;re building</h2>
+      <div className="mt-12 grid gap-12 lg:grid-cols-12">
+        <div className="lg:col-span-5">
+          <p data-reveal className="max-w-prose text-lg leading-relaxed">
+            I take on product builds, frontend contracts and full-time remote roles. Send a
+            few lines about the product, your timeline and where you need help, and I&apos;ll
+            reply within a day.
+          </p>
 
-        <div className="grid gap-16 lg:grid-cols-[0.95fr,1.05fr]">
-          <div className="space-y-8">
-            <ScrollReveal>
-              <div className="inline-flex items-center gap-2 rounded-full border border-line bg-panel/70 px-4 py-2 font-dm text-[11px] uppercase tracking-[0.22em] text-fg4">
-                Let us make it real
+          <dl data-reveal className="mt-10 divide-y divide-line border-y border-line">
+            {directLinks.map((item) => (
+              <div key={item.label} className="flex items-baseline justify-between gap-4 py-4">
+                <dt className="text-muted">{item.label}</dt>
+                <dd className="min-w-0 truncate">
+                  <a
+                    href={item.href}
+                    target={item.href.startsWith("http") ? "_blank" : undefined}
+                    rel={item.href.startsWith("http") ? "noopener noreferrer" : undefined}
+                    className="font-medium text-ink underline decoration-ink/20 underline-offset-4 hover:decoration-ink"
+                  >
+                    {item.value}
+                  </a>
+                </dd>
               </div>
-            </ScrollReveal>
-
-            <ScrollReveal delay={0.08}>
-              <h2 className="max-w-xl font-syne text-4xl font-extrabold leading-tight text-fg md:text-5xl">
-                Looking for a product engineer who can
-                <span className="text-accent-fg"> make your product feel world-class</span>?
-              </h2>
-            </ScrollReveal>
-
-            <ScrollReveal delay={0.12}>
-              <p className="max-w-xl font-dm text-lg leading-relaxed text-fg3">
-                Whether you need a polished landing page, a serious product interface,
-                or a reliable engineer to join your team remotely, I am open to
-                conversations with clients and companies worldwide.
-              </p>
-            </ScrollReveal>
-
-            <ScrollReveal delay={0.16}>
-              <div className="rounded-[2rem] border border-line bg-gradient-to-br from-panel to-surface p-6">
-                <div className="mb-5 flex items-center justify-between">
-                  <div>
-                    <p className="font-dm text-[11px] uppercase tracking-[0.22em] text-fg5">
-                      Collaboration fit
-                    </p>
-                    <p className="mt-2 font-syne text-2xl font-bold text-fg">
-                      Fast, clear, dependable
-                    </p>
-                  </div>
-                  <span className="rounded-full border border-accent/20 bg-accent/10 px-3 py-2 font-dm text-[10px] uppercase tracking-[0.22em] text-accent-fg">
-                    Reply within 24h
-                  </span>
-                </div>
-
-                <div className="space-y-4">
-                  {collaborationPoints.map((point) => (
-                    <div key={point} className="flex items-start gap-3">
-                      <span className="mt-1 flex h-6 w-6 items-center justify-center rounded-full border border-accent/30 bg-accent/10 text-xs text-accent-fg">
-                        +
-                      </span>
-                      <p className="font-dm text-sm leading-relaxed text-fg3">{point}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </ScrollReveal>
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              {contactInfo.map((item, index) => (
-                <ScrollReveal key={item.label} delay={0.2 + index * 0.05}>
-                  <div className="group flex h-full items-start gap-4 rounded-[1.5rem] border border-line bg-panel/80 p-5 transition-all duration-200 hover:border-accent/35">
-                    <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-2xl border border-line bg-surface text-accent-fg transition-colors group-hover:border-accent/40">
-                      <item.icon size={18} />
-                    </div>
-                    <div>
-                      <p className="mb-1 font-dm text-[11px] uppercase tracking-[0.2em] text-fg5">
-                        {item.label}
-                      </p>
-                      {item.href ? (
-                        <a
-                          href={item.href}
-                          target={item.href.startsWith("http") ? "_blank" : undefined}
-                          rel="noopener noreferrer"
-                          className="font-dm text-sm text-fg2 transition-colors hover:text-accent-fg"
-                        >
-                          {item.value}
-                        </a>
-                      ) : (
-                        <p className="font-dm text-sm text-fg2">{item.value}</p>
-                      )}
-                    </div>
-                  </div>
-                </ScrollReveal>
-              ))}
+            ))}
+            <div className="flex items-baseline justify-between gap-4 py-4">
+              <dt className="text-muted">Based in</dt>
+              <dd className="font-medium text-ink">Lagos, Nigeria (WAT, UTC+1)</dd>
             </div>
+          </dl>
+        </div>
+
+        <form
+          ref={formRef}
+          data-reveal
+          onSubmit={send}
+          className="relative rounded-[24px] border border-line bg-card p-6 sm:p-8 lg:col-span-6 lg:col-start-7"
+        >
+          <div className="grid gap-5 sm:grid-cols-2">
+            <Field label="Your name" htmlFor="name">
+              <input id="name" name="name" required autoComplete="name" value={form.name} onChange={update} className={fieldClass} />
+            </Field>
+            <Field label="Email" htmlFor="email">
+              <input id="email" name="email" type="email" required autoComplete="email" value={form.email} onChange={update} className={fieldClass} />
+            </Field>
+          </div>
+          <div className="mt-5">
+            <Field label="What it's about" htmlFor="subject">
+              <input id="subject" name="subject" required placeholder="A new product, a contract, a role" value={form.subject} onChange={update} className={fieldClass} />
+            </Field>
+          </div>
+          <div className="mt-5">
+            <Field label="Message" htmlFor="message">
+              <textarea id="message" name="message" required rows={6} value={form.message} onChange={update} className={`${fieldClass} resize-y`} />
+            </Field>
           </div>
 
-          <ScrollReveal delay={0.2} direction="left">
-            <form
-              onSubmit={handleSubmit}
-              className="relative overflow-hidden rounded-[2rem] border border-line bg-gradient-to-br from-panel to-surface p-8 shadow-[0_24px_70px_rgba(0,0,0,0.05)]"
+          {/* Honeypot: hidden from people, filled in by bots. */}
+          <div aria-hidden className="absolute -left-[9999px]">
+            <label htmlFor="company">Company</label>
+            <input id="company" name="company" tabIndex={-1} autoComplete="off" value={form.company} onChange={update} />
+          </div>
+
+          <div className="mt-7 flex flex-wrap items-center gap-4">
+            <button
+              type="submit"
+              data-send
+              data-magnetic
+              disabled={status === "sending"}
+              className="rounded-full bg-ink px-6 py-3.5 font-medium text-paper active:scale-[0.97] disabled:opacity-60"
             >
-              <div
-                className="pointer-events-none absolute inset-0 opacity-70"
-                style={{
-                  background:
-                    "radial-gradient(circle at top right, rgba(200,255,0,0.08), transparent 55%)",
-                }}
-              />
-
-              <div className="relative space-y-5">
-                <div className="mb-2">
-                  <p className="font-dm text-[11px] uppercase tracking-[0.22em] text-fg5">
-                    Project inquiry
-                  </p>
-                  <h3 className="mt-2 font-syne text-3xl font-bold text-fg">
-                    Start the conversation
-                  </h3>
-                </div>
-
-                <div className="grid gap-5 md:grid-cols-2">
-                  <div>
-                    <label className="mb-2 block font-dm text-xs uppercase tracking-wider text-fg4">
-                      Name
-                    </label>
-                    <input
-                      type="text"
-                      name="name"
-                      value={formData.name}
-                      onChange={handleChange}
-                      required
-                      placeholder="Your name"
-                      className="w-full rounded-2xl border border-line bg-surface/85 px-4 py-3 font-dm text-sm text-fg placeholder:text-fg5 focus:border-accent/60 focus:outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-2 block font-dm text-xs uppercase tracking-wider text-fg4">
-                      Email
-                    </label>
-                    <input
-                      type="email"
-                      name="email"
-                      value={formData.email}
-                      onChange={handleChange}
-                      required
-                      placeholder="your@email.com"
-                      className="w-full rounded-2xl border border-line bg-surface/85 px-4 py-3 font-dm text-sm text-fg placeholder:text-fg5 focus:border-accent/60 focus:outline-none"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="mb-2 block font-dm text-xs uppercase tracking-wider text-fg4">
-                    Subject
-                  </label>
-                  <input
-                    type="text"
-                    name="subject"
-                    value={formData.subject}
-                    onChange={handleChange}
-                    required
-                    placeholder="Website, product, contract role..."
-                    className="w-full rounded-2xl border border-line bg-surface/85 px-4 py-3 font-dm text-sm text-fg placeholder:text-fg5 focus:border-accent/60 focus:outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-2 block font-dm text-xs uppercase tracking-wider text-fg4">
-                    Message
-                  </label>
-                  <textarea
-                    name="message"
-                    value={formData.message}
-                    onChange={handleChange}
-                    required
-                    rows={6}
-                    placeholder="Tell me what you are building, your timeline, and the kind of help you need."
-                    className="w-full resize-none rounded-2xl border border-line bg-surface/85 px-4 py-3 font-dm text-sm text-fg placeholder:text-fg5 focus:border-accent/60 focus:outline-none"
-                  />
-                </div>
-
-                {/* Honeypot: hidden from humans, catches spam bots */}
-                <input
-                  type="text"
-                  name="company"
-                  value={formData.company}
-                  onChange={handleChange}
-                  tabIndex={-1}
-                  autoComplete="off"
-                  aria-hidden="true"
-                  className="absolute -left-[9999px] h-0 w-0 opacity-0"
-                />
-
-                <motion.button
-                  type="submit"
-                  disabled={status === "sending" || status === "sent"}
-                  whileHover={{ scale: 1.01 }}
-                  whileTap={{ scale: 0.99 }}
-                  className="flex w-full items-center justify-center gap-2 rounded-2xl bg-accent py-3.5 font-dm font-medium text-black transition-colors duration-200 hover:bg-[#b8ef00] disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {status === "sending" ? (
-                    <>
-                      <motion.div
-                        animate={{ rotate: 360 }}
-                        transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
-                        className="h-4 w-4 rounded-full border-2 border-black/30 border-t-black"
-                      />
-                      Sending...
-                    </>
-                  ) : status === "sent" ? (
-                    <>Message sent. I will be in touch soon.</>
-                  ) : (
-                    <>
-                      Send Message
-                      <FiSend size={15} />
-                    </>
-                  )}
-                </motion.button>
-
-                {status === "error" && (
-                  <p className="text-center font-dm text-sm text-red-500">
-                    {errorMessage ||
-                      "Something went wrong. Please try again or email directly."}
-                  </p>
-                )}
-              </div>
-            </form>
-          </ScrollReveal>
-        </div>
+              {status === "sending" ? "Sending…" : "Send message"}
+            </button>
+            <p role="status" className="text-[0.95rem]">
+              {status === "sent" && <span className="text-ink">Message sent. I&apos;ll reply within a day.</span>}
+              {status === "error" && <span className="text-[#B42318] dark:text-[#FF9B8F]">{errorMessage}</span>}
+            </p>
+            {status === "handoff" && (
+              <p className="w-full text-[0.95rem] leading-relaxed">
+                Your email app opened with the message ready, so just press send. Nothing opened?{" "}
+                <a href={mailtoFor(form)} className="font-medium text-ink underline underline-offset-4">
+                  Open it again
+                </a>{" "}
+                or write to {contact.email}.
+              </p>
+            )}
+          </div>
+        </form>
       </div>
     </section>
+  );
+}
+
+function Field({ label, htmlFor, children }: { label: string; htmlFor: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <label htmlFor={htmlFor} className="mb-2 block text-sm font-medium text-ink">
+        {label}
+      </label>
+      {children}
+    </div>
   );
 }

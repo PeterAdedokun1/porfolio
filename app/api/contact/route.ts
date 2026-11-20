@@ -65,9 +65,10 @@ export async function POST(request: Request) {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) {
     console.error("RESEND_API_KEY is not set");
+    // The form falls back to opening the visitor's email app on this code.
     return NextResponse.json(
-      { error: "Email service is not configured." },
-      { status: 500 }
+      { error: "Email service is not configured.", code: "not_configured" },
+      { status: 503 }
     );
   }
 
@@ -94,7 +95,7 @@ export async function POST(request: Request) {
     if (error) {
       console.error("Resend error:", error);
       return NextResponse.json(
-        { error: "Could not send message. Please email directly." },
+        { error: "Could not send message. Please email directly.", code: "send_failed" },
         { status: 502 }
       );
     }
@@ -103,7 +104,7 @@ export async function POST(request: Request) {
   } catch (err) {
     console.error("Contact route error:", err);
     return NextResponse.json(
-      { error: "Something went wrong. Please email directly." },
+      { error: "Something went wrong. Please email directly.", code: "send_failed" },
       { status: 500 }
     );
   }

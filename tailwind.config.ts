@@ -1,63 +1,39 @@
 import type { Config } from "tailwindcss";
 
+const token = (name: string) => `rgb(var(--${name}) / <alpha-value>)`;
+
 const config: Config = {
   darkMode: "class",
   content: [
-    "./pages/**/*.{js,ts,jsx,tsx,mdx}",
     "./components/**/*.{js,ts,jsx,tsx,mdx}",
     "./app/**/*.{js,ts,jsx,tsx,mdx}",
+    "./lib/**/*.{js,ts}",
   ],
   theme: {
     extend: {
       colors: {
-        // Semantic tokens — values come from CSS vars in globals.css
-        surface: "rgb(var(--surface) / <alpha-value>)",
-        panel: "rgb(var(--panel) / <alpha-value>)",
-        well: "rgb(var(--well) / <alpha-value>)",
-        line: "rgb(var(--line) / <alpha-value>)",
-        "line-strong": "rgb(var(--line-strong) / <alpha-value>)",
-        fg: "rgb(var(--fg) / <alpha-value>)",
-        fg2: "rgb(var(--fg2) / <alpha-value>)",
-        fg3: "rgb(var(--fg3) / <alpha-value>)",
-        fg4: "rgb(var(--fg4) / <alpha-value>)",
-        fg5: "rgb(var(--fg5) / <alpha-value>)",
-        accent: "rgb(var(--accent) / <alpha-value>)",
-        "accent-fg": "rgb(var(--accent-fg) / <alpha-value>)",
-        // Legacy aliases (kept so old class names still resolve)
-        lime: {
-          accent: "#C8FF00",
-        },
-        dark: {
-          bg: "#0A0A0A",
-          card: "#111111",
-          border: "#1E1E1E",
-          muted: "#2A2A2A",
-        },
+        paper: token("paper"),
+        card: token("card"),
+        ink: token("ink"),
+        text: token("text"),
+        muted: token("muted"),
+        line: token("line"),
+        cobalt: token("cobalt"),
+        dye: token("dye"),
+        "dye-ink": token("dye-ink"),
+        marigold: token("marigold"),
       },
       fontFamily: {
-        sans: ["var(--font-inter)", "system-ui", "sans-serif"],
-        // Legacy aliases — both now resolve to Inter so existing
-        // font-syne / font-dm class usage keeps working.
-        syne: ["var(--font-inter)", "system-ui", "sans-serif"],
-        dm: ["var(--font-inter)", "system-ui", "sans-serif"],
+        display: ["var(--font-display)", "system-ui", "sans-serif"],
+        sans: ["var(--font-body)", "system-ui", "sans-serif"],
       },
-      animation: {
-        "cursor-blink": "blink 1s step-end infinite",
-        float: "float 6s ease-in-out infinite",
-        "pulse-slow": "pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite",
-      },
-      keyframes: {
-        blink: {
-          "0%, 100%": { opacity: "1" },
-          "50%": { opacity: "0" },
-        },
-        float: {
-          "0%, 100%": { transform: "translateY(0px)" },
-          "50%": { transform: "translateY(-20px)" },
-        },
+      maxWidth: {
+        page: "76rem",
+        prose: "38rem",
       },
     },
   },
   plugins: [],
 };
+
 export default config;
