@@ -1,13 +1,11 @@
 import { NextResponse } from "next/server";
-import { Resend } from "resend";
+import nodemailer from "nodemailer";
 
-// Where messages get delivered. Change this if you want a dedicated inbox.
+// nodemailer needs Node APIs (sockets), not the edge runtime.
+export const runtime = "nodejs";
+
+// Where messages get delivered.
 const TO_EMAIL = "peteradedokun167@gmail.com";
-
-// Resend's shared sender works out of the box with no domain setup. Swap to an
-// address on your own verified domain (e.g. "Peter <hello@peteradedokun.com>")
-// once you've verified it in the Resend dashboard for better deliverability.
-const FROM_EMAIL = "Portfolio Contact <onboarding@resend.dev>";
 
 const MAX = { name: 120, email: 200, subject: 160, message: 5000 } as const;
 
@@ -62,23 +60,29 @@ export async function POST(request: Request) {
     );
   }
 
-  const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey) {
-    console.error("RESEND_API_KEY is not set");
-    // The form falls back to opening the visitor's email app on this code.
+  // A Gmail account (ideally one used only for this) and its App Password.
+  // See .env.example. Without them the form opens the visitor's email app.
+  const gmailUser = process.env.GMAIL_USER;
+  const gmailPassword = process.env.GMAIL_APP_PASSWORD?.replace(/\s+/g, "");
+  if (!gmailUser || !gmailPassword) {
+    console.error("GMAIL_USER or GMAIL_APP_PASSWORD is not set");
     return NextResponse.json(
       { error: "Email service is not configured.", code: "not_configured" },
       { status: 503 }
     );
   }
 
-  const resend = new Resend(apiKey);
+  const transporter = nodemailer.createTransport({
+    service: "gmail",
+    auth: { user: gmailUser, pass: gmailPassword },
+  });
 
   try {
-    const { error } = await resend.emails.send({
-      from: FROM_EMAIL,
+    await transporter.sendMail({
+      // Gmail only sends as the signed-in account; the visitor goes in Reply-To.
+      from: { name: "Portfolio Contact", address: gmailUser },
       to: TO_EMAIL,
-      replyTo: email,
+      replyTo: { name, address: email },
       subject: `Portfolio inquiry: ${subject}`,
       text: `New message from your portfolio contact form\n\nName: ${name}\nEmail: ${email}\nSubject: ${subject}\n\n${message}`,
       html: `
@@ -92,20 +96,14 @@ export async function POST(request: Request) {
       `,
     });
 
-    if (error) {
-      console.error("Resend error:", error);
-      return NextResponse.json(
-        { error: "Could not send message. Please email directly.", code: "send_failed" },
-        { status: 502 }
-      );
-    }
-
     return NextResponse.json({ ok: true });
   } catch (err) {
-    console.error("Contact route error:", err);
+    // Wrong App Password, Gmail limits, network: the form falls back to the
+    // visitor's email app on this code.
+    console.error("Gmail send failed:", err);
     return NextResponse.json(
-      { error: "Something went wrong. Please email directly.", code: "send_failed" },
-      { status: 500 }
+      { error: "Could not send message. Please email directly.", code: "send_failed" },
+      { status: 502 }
     );
   }
 }
