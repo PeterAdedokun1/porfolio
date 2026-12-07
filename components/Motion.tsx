@@ -156,6 +156,8 @@ function heroScrollOut(q: Query) {
   const content = hero?.querySelector("[data-hero-content]");
   const pattern = hero?.querySelector("[data-hero-pattern]");
   if (!hero || !content || !pattern) return;
+  // On phones the fade leaves an empty indigo band as you scroll past.
+  if (!window.matchMedia("(min-width: 768px)").matches) return;
 
   const scroll = { trigger: hero, start: "top top", end: "bottom top", scrub: 1 };
   gsap.to(content, { yPercent: -18, opacity: 0.25, ease: "none", scrollTrigger: scroll });
@@ -370,7 +372,7 @@ function counters(q: Query) {
       onUpdate: () => {
         element.textContent = `${prefix}${Math.round(counter.value).toLocaleString("en-US")}${suffix}`;
       },
-      scrollTrigger: { trigger: element, start: "top 92%", toggleActions: "play none none none" },
+      scrollTrigger: inHero ? undefined : { trigger: element, start: "top 92%", toggleActions: "play none none none" },
     });
   });
 }

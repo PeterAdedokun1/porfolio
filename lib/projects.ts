@@ -59,7 +59,7 @@ export const clientProjects: ClientProject[] = [
     name: "Dolearnn",
     kind: "Exam prep for JAMB, WAEC and more",
     summary:
-      "Finds the exact topics costing a student marks, gives daily practice and a tutor when they need one, then tests them again so they can see the improvement.",
+      "Finds the exact topics costing a student marks, then builds a daily plan around them: 4,000+ practice questions across 20 subjects and 6 exams, with a tutor when they need one.",
     stack: ["Next.js", "TypeScript", "Tailwind CSS"],
     url: "https://dolearnn.com/",
     image: "/projects/dolearnn.jpg",

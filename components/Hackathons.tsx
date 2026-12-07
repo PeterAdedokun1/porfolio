@@ -21,7 +21,7 @@ export default function Hackathons() {
           </div>
         </div>
 
-        <div className="w-full px-5 py-20 sm:px-8 lg:py-16">
+        <div className="w-full px-5 py-14 sm:px-8 sm:py-20 lg:py-16">
           <div data-h-track className="h-track mx-auto grid max-w-page gap-x-10 gap-y-16 md:grid-cols-2">
             <div className="h-intro md:col-span-2">
               <h2 className="display-title text-white">Web3 projects</h2>

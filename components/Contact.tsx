@@ -119,9 +119,9 @@ export default function Contact() {
   };
 
   return (
-    <section id="contact" className="mx-auto max-w-page px-4 py-20 sm:px-6 lg:py-28">
+    <section id="contact" className="mx-auto max-w-page px-4 py-14 sm:px-6 sm:py-20 lg:py-28">
       <h2 className="display-title max-w-[16ch]">Tell me what you&apos;re building</h2>
-      <div className="mt-12 grid gap-12 lg:grid-cols-12">
+      <div className="mt-8 grid gap-10 sm:mt-12 sm:gap-12 lg:grid-cols-12">
         <div className="lg:col-span-5">
           <p data-reveal className="max-w-prose text-lg leading-relaxed">
             I take on product builds, frontend contracts and full-time remote roles. Send a
@@ -131,14 +131,14 @@ export default function Contact() {
 
           <dl data-reveal className="mt-10 divide-y divide-line border-y border-line">
             {directLinks.map((item) => (
-              <div key={item.label} className="flex items-baseline justify-between gap-4 py-4">
+              <div key={item.label} className="flex items-center justify-between gap-4 py-1.5">
                 <dt className="text-muted">{item.label}</dt>
                 <dd className="min-w-0 truncate">
                   <a
                     href={item.href}
                     target={item.href.startsWith("http") ? "_blank" : undefined}
                     rel={item.href.startsWith("http") ? "noopener noreferrer" : undefined}
-                    className="font-medium text-ink underline decoration-ink/20 underline-offset-4 hover:decoration-ink"
+                    className="inline-block py-2.5 font-medium text-ink underline decoration-ink/20 underline-offset-4 hover:decoration-ink"
                   >
                     {item.value}
                   </a>

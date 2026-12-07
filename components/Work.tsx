@@ -7,13 +7,13 @@ const domainOf = (url: string) => url.replace(/^https?:\/\/(www\.)?/, "").replac
 
 export default function Work() {
   return (
-    <section id="work" className="mx-auto max-w-page px-4 py-20 sm:px-6 lg:py-28">
+    <section id="work" className="mx-auto max-w-page px-4 py-14 sm:px-6 sm:py-20 lg:py-28">
       <SectionHeading title="Client work">
         Products I&apos;ve built for companies and clients. All but one are live, so you can
         open them and try them yourself.
       </SectionHeading>
 
-      <div className="mt-14 space-y-16 lg:space-y-20">
+      <div className="mt-10 space-y-14 sm:mt-14 sm:space-y-16 lg:space-y-20">
         {featuredProjects.map((project, index) => (
           <FeaturedProject key={project.name} project={project} flipped={index % 2 === 1} />
         ))}

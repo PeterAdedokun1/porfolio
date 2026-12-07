@@ -28,7 +28,7 @@ const Row = ({ words, outline }: { words: string[]; outline?: boolean }) => (
 // Decorative, so screen readers skip it; the same names appear in the sections below.
 export default function Marquee() {
   return (
-    <section data-marquee aria-hidden className="relative overflow-hidden py-24 sm:py-32">
+    <section data-marquee aria-hidden className="relative overflow-hidden py-14 sm:py-32">
       <div
         data-marquee-tape
         className="relative z-10 -mx-[5vw] rotate-[-4deg] bg-marigold py-3 shadow-[0_18px_40px_-20px_rgba(22,29,79,0.55)] sm:py-4"
