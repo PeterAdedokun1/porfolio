@@ -127,7 +127,7 @@ export default function RootLayout({
     sameAs: [
       "https://github.com/PeterAdedokun1",
       "https://linkedin.com/in/peter-adedokun/",
-      "http://dolearnn.com/",
+      "https://www.dolearnn.com/",
     ],
     knowsAbout: [
       "React",
